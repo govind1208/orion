@@ -88,7 +88,7 @@ automated_backup_verification() {
     local latest_backup=$(ls -t ./backups/postgres_*.sql.gz 2>/dev/null | head -n1)
     
     if [[ -n "$latest_backup" ]]; then
-        test_restore "$latest_backup"
+        # test_restore "$latest_backup"
     else
         echo "⚠️ No backups found for verification"
     fi
@@ -185,17 +185,17 @@ main() {
     
     case $BACKUP_TYPE in
         backup)
-            backup_database backup
+            # backup_database backup
             backup_clickhouse backup
             retention_management backup
             ;;
         archive)
-            backup_database archive
+            # backup_database archive
             backup_clickhouse archive
             retention_management archive
             ;;
         snapshot)
-            backup_database snapshot
+            # backup_database snapshot
             backup_clickhouse snapshot
             retention_management snapshot
             ;;

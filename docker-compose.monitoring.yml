@@ -1,0 +1,28 @@
+version: '3.8'
+services:
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.47.0
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-cadvisor
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    networks:
+      - monitoring-network
+  signoz:
+    image: signoz/signoz:latest
+    ports: ["3301:3301"]
+    depends_on: [clickhouse]
+    
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-node-exporter
+    ports:
+      - "9100:9100"
+    networks:
+      - monitoring-network

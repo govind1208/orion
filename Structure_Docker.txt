@@ -1,0 +1,36 @@
+===============Start: Docker Structure=============
+Docker Structure: Relative File Paths
+
+script_Linux_ubuntu_setup.sh
+docker-compose-oldyml.txt
+docker-compose.prod.yml
+Commands_Docker_Development.txt
+docker-compose.security.yml
+docker-compose.yml
+script_Linux_ubuntu_docker_complete_fix.sh
+docker-compose.config.yml
+docker-compose.resilience.yml
+docker-compose.dev.yml
+Notes.txt
+Dockerfile_Titan.txt
+Dockerfile_Gaymede.txt
+Commands_Docker_Production.txt
+Commands_Docker_OtherTask.txt
+Commands_Docker_Notes.txt
+config/nginx-rate-limit.conf
+config/feature-flags.json
+config/envoy.yaml
+config/falco.yaml
+config/vault/vault.hcl
+config/consul/consul.hcl
+config/validator/validate-config.py
+config/validator/requirements.txt
+config/validator/Dockerfile
+scripts/backup-restore-enhanced.sh
+scripts/config-manager.sh
+scripts/security-audit.sh
+security/compliance/compliance-check.py
+security/compliance/requirements.txt
+security/compliance/Dockerfile
+
+===============End: Project Structure=============

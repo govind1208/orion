@@ -1,0 +1,36 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Login to Docker Hub
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    
+    - name: Build and push Titan
+      uses: docker/build-push-action@v4
+      with:
+        context: ./titan
+        file: ./titan/Dockerfile.prod
+        push: true
+        tags: yourname/titan:${{ github.sha }},yourname/titan:latest
+    
+    - name: Build and push Ganymede
+      uses: docker/build-push-action@v4
+      with:
+        context: ./ganymede
+        file: ./ganymede/Dockerfile.prod
+        push: true
+        tags: yourname/ganymede:${{ github.sha }},yourname/ganymede:latest

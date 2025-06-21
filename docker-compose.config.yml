@@ -51,11 +51,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-dev_password}@postgres:5432/flagsmith
       - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-your-secret-key-here}
       - DJANGO_SETTINGS_MODULE=app.settings.production
-    depends_on:
-      - postgres
     networks:
       - backend-network
     profiles:

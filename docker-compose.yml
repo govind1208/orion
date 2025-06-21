@@ -5,26 +5,32 @@ services:
   # Core application backend
   titan:
     build:
-      context: ./apps/titan
+      context: ./titan
       dockerfile: Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME:-titan}-titan
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
-      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-dev_password}@postgres:5432/titan
-      - CLICKHOUSE_URL=http://clickhouse:8123
-      - REDIS_URL=redis://valkey:6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      valkey:
-        condition: service_healthy
+      - TITAN_NODE_ENV=${NODE_ENV:-development}
+      - DATABASE_HOST=172.17.0.1  # Docker bridge gateway
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=titan
+      - DATABASE_USERNAME=postgres
+      - DATABASE_PASSWORD=postgres
+    extra_hosts:
+      - "host.docker.internal:172.17.0.1"
+      #- CLICKHOUSE_URL=http://clickhouse:8123
+      #- REDIS_URL=redis://valkey:6379
+      #- DATABASE_RETRY_ATTEMPTS=10
+      #- DATABASE_RETRY_DELAY=3000
+    #depends_on: [] # remove the empty array when valkey is to be implemented
+      #valkey:
+      #  condition: service_healthy
     networks:
       - backend-network
       - frontend-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -35,20 +41,25 @@ services:
     deploy:
       resources:
         limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
           memory: 512M
           cpus: '0.5'
 
   # Frontend application
   ganymede:
     build:
-      context: ./apps/ganymede
+      context: ./ganymede
       dockerfile: Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME:-titan}-ganymede
     ports:
-      - "80:80"
+      #- "4200:80"
+      #- "4200:4200"
+      - "4201:4200"
     environment:
       - API_BASE_URL=http://titan:3000
-      - NODE_ENV=${NODE_ENV:-development}
+      - GANYMEDE_NODE_ENV=${NODE_ENV:-development}
     depends_on:
       - titan
     networks:
@@ -60,99 +71,78 @@ services:
     deploy:
       resources:
         limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
           memory: 256M
           cpus: '0.25'
-
-  # PostgreSQL database
-  postgres:
-    image: postgres:17-alpine
-    container_name: ${COMPOSE_PROJECT_NAME:-titan}-postgres
-    ports:
-      - "5432:5432"
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-dev_password}
-      - POSTGRES_DB=titan
-      - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./database/init:/docker-entrypoint-initdb.d
-    networks:
-      - backend-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    profiles:
-      - minimal
-      - monitoring
-      - full
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-          cpus: '1.0'
 
   # Redis alternative (Valkey)
-  valkey:
-    image: valkey/valkey:7.2-alpine
-    container_name: ${COMPOSE_PROJECT_NAME:-titan}-valkey
-    ports:
-      - "6379:6379"
-    command: >
-      valkey-server
-      --requirepass ${REDIS_PASSWORD:-dev_password}
-      --maxmemory 256mb
-      --maxmemory-policy allkeys-lru
-    volumes:
-      - valkey_data:/data
-    networks:
-      - backend-network
-    healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-    profiles:
-      - minimal
-      - monitoring
-      - full
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-          cpus: '0.25'
+  #valkey:
+  #  image: valkey/valkey:7.2-alpine
+  #  container_name: ${COMPOSE_PROJECT_NAME:-titan}-valkey
+  #  ports:
+  #    - "6379:6379"
+  #  command: >
+  #    valkey-server
+  #    --requirepass ${REDIS_PASSWORD:-dev_password}
+  #    --maxmemory 256mb
+  #    --maxmemory-policy allkeys-lru
+  #  volumes:
+  #    - valkey_data:/data
+  #  networks:
+  #    - backend-network
+  #  healthcheck:
+  #    test: ["CMD", "valkey-cli", "ping"]
+  #    interval: 10s
+  #    timeout: 3s
+  #    retries: 3
+  #  profiles:
+  #    - minimal
+  #    - monitoring
+  #    - full
+  #  deploy:
+  #    resources:
+  #      limits:
+  #        memory: 512M
+  #        cpus: '0.5'
+  #      reservations:
+  #        memory: 256M
+  #        cpus: '0.25'
 
   # ClickHouse for analytics
-  clickhouse:
-    image: clickhouse/clickhouse-server:23.8-alpine
-    container_name: ${COMPOSE_PROJECT_NAME:-titan}-clickhouse
-    ports:
-      - "8123:8123"
-      - "9000:9000"
-    environment:
-      - CLICKHOUSE_DB=logs
-      - CLICKHOUSE_USER=default
-      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-dev_password}
-    volumes:
-      - clickhouse_data:/var/lib/clickhouse
-      - ./database/clickhouse:/docker-entrypoint-initdb.d
-    networks:
-      - backend-network
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    profiles:
-      - monitoring
-      - full
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-          cpus: '1.0'
+  #clickhouse:
+  #  image: clickhouse/clickhouse-server:23.8-alpine
+  #  container_name: ${COMPOSE_PROJECT_NAME:-titan}-clickhouse
+  #  ports:
+  #    - "8123:8123"
+  #    - "9000:9000"
+  #  environment:
+  #    - CLICKHOUSE_DB=logs
+  #    - CLICKHOUSE_USER=default
+  #    - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-dev_password}
+  #  volumes:
+  #    - clickhouse_data:/var/lib/clickhouse
+  #    - ./database/clickhouse:/docker-entrypoint-initdb.d
+  #  networks:
+  #    - backend-network
+  #    - monitoring-network
+  #  healthcheck:
+  #    test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+  #    interval: 30s
+  #    timeout: 10s
+  #    retries: 3
+  #  profiles:
+  #    - monitoring
+  #    - full
+  #  deploy:
+  #    resources:
+  #      limits:
+  #        memory: 2G
+  #        cpus: '2.0'
+  #      reservations:
+  #        memory: 1G
+  #        cpus: '1.0'
 
   # Load balancer (production-ready)
   nginx-lb:
@@ -169,6 +159,7 @@ services:
       - ganymede
     networks:
       - frontend-network
+      - backend-network
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
       interval: 30s
@@ -181,18 +172,25 @@ services:
     deploy:
       resources:
         limits:
-          memory: 64M
-          cpus: '0.1'
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
 
 networks:
   frontend-network:
     driver: bridge
+    name: ${COMPOSE_PROJECT_NAME:-titan}-frontend
   backend-network:
     driver: bridge
+    name: ${COMPOSE_PROJECT_NAME:-titan}-backend
   monitoring-network:
     driver: bridge
+    name: ${COMPOSE_PROJECT_NAME:-titan}-monitoring
 
-volumes:
-  postgres_data:
-  valkey_data:
-  clickhouse_data:
+#volumes:
+#  valkey_data:
+#    name: ${COMPOSE_PROJECT_NAME:-titan}-valkey-data
+#  clickhouse_data:
+#    name: ${COMPOSE_PROJECT_NAME:-titan}-clickhouse-data

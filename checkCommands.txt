@@ -1,0 +1,37 @@
+===================For development: Start===================
+
+Claude: Docker/Imp- recommended way to start docker
+https://claude.ai/chat/a350f397-7a0e-4a4e-8cb1-3ea7f141ebd7
+
+sudo netstat -tulpn | grep :4200:
+or
+sudo ss -tulpn | grep :4200
+
+checkout: 
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build titan
+
+# Core only
+docker compose --profile minimal up
+
+# With monitoring  
+docker compose -f docker-compose.yml -f docker-compose.resilience.yml --profile monitoring up
+
+# Full stack
+docker compose -f docker-compose.yml -f docker-compose.resilience.yml -f docker-compose.security.yml -f docker-compose.config.yml --profile full up
+===================For development: Stop===================
+
+===================For Production: Start===================
+# Core production
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile minimal up -d
+
+# With resilience
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.resilience.yml --profile full up -d
+===================For Production: Stop===================
+
+===================For other tasks: Start===================
+# Security scan
+docker compose -f docker-compose.security.yml --profile security up
+
+# Contract testing
+docker compose -f docker-compose.yml -f --profile testing up
+===================For other tasks: Stop===================

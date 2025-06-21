@@ -5,11 +5,21 @@ services:
   titan:
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD_FILE:-/run/secrets/postgres_password}@postgres:5432/titan
       - LOG_LEVEL=info
-    secrets:
-      - postgres_password
-      - jwt_secret
+      #- DATABASE_RETRY_ATTEMPTS=10
+      #- DATABASE_RETRY_DELAY=5000
+      #- REDIS_PASSWORD_FILE=/run/secrets/redis_password
+      #- REDIS_URL=redis://valkey:6379
+    #entrypoint: >
+    #  sh -c "
+    #    export POSTGRES_PASSWORD=$$(cat /run/secrets/postgres_password) &&
+    #    export REDIS_PASSWORD=$$(cat /run/secrets/redis_password) &&
+    #    export REDIS_URL=redis://:$$REDIS_PASSWORD@valkey:6379 &&
+    #    exec node dist/main.js
+    #  "
+    #secrets:
+    #  - redis_password
+    #  - jwt_secret
     deploy:
       replicas: 2
       update_config:
@@ -18,38 +28,62 @@ services:
       restart_policy:
         condition: on-failure
         max_attempts: 3
-
-  ganymede:
-    deploy:
-      replicas: 2
-
-  postgres:
-    environment:
-      - POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
-    secrets:
-      - postgres_password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    deploy:
       resources:
         limits:
           memory: 2G
           cpus: '2.0'
+        reservations:
+          memory: 1G
+          cpus: '1.0'
 
+  ganymede:
+    environment:
+      - NODE_ENV=production
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+        reservations:
+          memory: 256M
+          cpus: '0.5'
+
+  
   valkey:
-    command: >
-      valkey-server
-      --requirepass ${REDIS_PASSWORD_FILE:-/run/secrets/redis_password}
-      --maxmemory 512mb
-      --save 900 1 300 10 60 10000
+    entrypoint: >
+      sh -c "
+        export REDIS_PASSWORD=$$(cat /run/secrets/redis_password) &&
+        exec valkey-server --requirepass $$REDIS_PASSWORD --maxmemory 512mb --save 900 1 300 10 60 10000
+      "
     secrets:
       - redis_password
+    volumes:
+      - valkey_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
 
   clickhouse:
     environment:
       - CLICKHOUSE_PASSWORD_FILE=/run/secrets/clickhouse_password
     secrets:
       - clickhouse_password
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '4.0'
+        reservations:
+          memory: 2G
+          cpus: '2.0'
 
   nginx-lb:
     volumes:
@@ -58,14 +92,19 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 512M
+          cpus: '1.0'
+        reservations:
+          memory: 256M
+          cpus: '0.5'
+    ports:
+      - "80:80"
+      - "443:443"
 
-secrets:
-  postgres_password:
-    file: ./secrets/postgres_password.txt
-  redis_password:
-    file: ./secrets/redis_password.txt
-  clickhouse_password:
-    file: ./secrets/clickhouse_password.txt
-  jwt_secret:
-    file: ./secrets/jwt_secret.txt
+#secrets:
+#  redis_password:
+#    file: ./secrets/redis_password.txt
+#  clickhouse_password:
+#    file: ./secrets/clickhouse_password.txt
+#  jwt_secret:
+#    file: ./secrets/jwt_secret.txt

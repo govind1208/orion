@@ -6,33 +6,75 @@ services:
     build:
       dockerfile: Dockerfile.dev
     volumes:
-      - ./apps/titan/src:/app/src
-      - ./apps/titan/package.json:/app/package.json
+      - ./titan/src:/app/src:cached  # Live code reload
+      - ./titan/tsconfig.json:/app/tsconfig.json:ro
+      - ./titan/nest-cli.json:/app/nest-cli.json:ro
+      - ./titan/package.json:/app/package.json:ro
+      - titan_node_modules:/app/node_modules
+      #- titan_dist:/app/dist  # Preserve built files
     environment:
       - DEBUG=titan:*
       - LOG_LEVEL=debug
+      # - DATABASE_HOST=host.docker.internal  # For local PostgreSQL
+      # - DATABASE_PORT=5432
+      #- DATABASE_NAME=${DATABASE_NAME:-your_db_name}
+      #- DATABASE_USERNAME=${DATABASE_USERNAME:-your_username}
+      #- DATABASE_PASSWORD=${DATABASE_PASSWORD:-your_password}
+      - POSTGRES_HOST=host.docker.internal
+      - POSTGRES_PORT=5432
+      - POSTGRES_DATABASE=titan
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - NODE_ENV=docker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Better host resolution
+      #- DATABASE_RETRY_ATTEMPTS=20  # More retries in dev
+    # network_mode: "bridge"  # Ensures Docker bridge network
     ports:
       - "3000:3000"
       - "9229:9229"  # Node.js debugger
+    deploy:
+      resources: {}  # Remove limits for development
 
   ganymede:
     build:
       dockerfile: Dockerfile.dev
     volumes:
-      - ./apps/ganymede/src:/app/src
-      - ./apps/ganymede/package.json:/app/package.json
+      - ./ganymede/src:/app/src:cached
+      - ./ganymede/package.json:/app/package.json:ro
+      - ganymede_node_modules:/app/node_modules
+      #- ./ganymede/angular.json:/app/angular.json:ro
     environment:
       - VITE_API_URL=http://localhost:3000
+      - NG_CLI_ANALYTICS=false
+    ports:
+      - "4200:4200"  # Angular dev server
+    # command: ["ng", "serve", "--host", "0.0.0.0", "--poll", "2000"]
+    # command: ["pnpm", "exec", "nx", "serve", "ganymede", "--host", "0.0.0.0", "--port", "4200"]
+    command: ["pnpm", "exec", "nx", "serve", "--host", "0.0.0.0", "--port", "4200"]
+    # FIX: Remove resource limits in dev
+    deploy:
+      resources: {}
 
-  postgres:
-    environment:
-      - POSTGRES_PASSWORD=dev_password
-    volumes:
-      - ./database/dev-data:/var/lib/postgresql/dev-data
-
-  valkey:
-    command: valkey-server --appendonly yes
+  
+  #valkey:
+  #  command: valkey-server --appendonly yes --requirepass dev_password
+  #  # FIX: Development Redis data
+  #  volumes:
+  #    - valkey_dev_data:/data
     
   nginx-lb:
     volumes:
       - ./config/nginx-dev.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"  # Different port to avoid conflicts
+
+volumes:
+  titan_node_modules:
+    name: ${COMPOSE_PROJECT_NAME:-titan}-titan-node-modules-${NODE_ENV:-dev}
+  titan_dist:
+    name: ${COMPOSE_PROJECT_NAME:-titan}-titan-dist-dev
+  ganymede_node_modules:
+    name: ${COMPOSE_PROJECT_NAME:-titan}-ganymede-node-modules-${NODE_ENV:-dev}
+  #valkey_data:
+  #  name: ${COMPOSE_PROJECT_NAME:-titan}-valkey-${NODE_ENV:-dev}-data

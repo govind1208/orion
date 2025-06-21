@@ -53,7 +53,7 @@ static_resources:
         - endpoint:
             address:
               socket_address:
-                address: titan
+                address: ${COMPOSE_PROJECT_NAME:-titan}-titan
                 port_value: 3000
     health_checks:
     - timeout: 5s
@@ -81,5 +81,5 @@ static_resources:
         - endpoint:
             address:
               socket_address:
-                address: ganymede
+                address: ${COMPOSE_PROJECT_NAME:-titan}-ganymede
                 port_value: 80
