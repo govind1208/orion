@@ -1,0 +1,71 @@
+# docker-compose.prod.yml - Production overrides
+version: '3.8'
+
+services:
+  titan:
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD_FILE:-/run/secrets/postgres_password}@postgres:5432/titan
+      - LOG_LEVEL=info
+    secrets:
+      - postgres_password
+      - jwt_secret
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+        max_attempts: 3
+
+  ganymede:
+    deploy:
+      replicas: 2
+
+  postgres:
+    environment:
+      - POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
+
+  valkey:
+    command: >
+      valkey-server
+      --requirepass ${REDIS_PASSWORD_FILE:-/run/secrets/redis_password}
+      --maxmemory 512mb
+      --save 900 1 300 10 60 10000
+    secrets:
+      - redis_password
+
+  clickhouse:
+    environment:
+      - CLICKHOUSE_PASSWORD_FILE=/run/secrets/clickhouse_password
+    secrets:
+      - clickhouse_password
+
+  nginx-lb:
+    volumes:
+      - ./config/nginx-prod.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  redis_password:
+    file: ./secrets/redis_password.txt
+  clickhouse_password:
+    file: ./secrets/clickhouse_password.txt
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt

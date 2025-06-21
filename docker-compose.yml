@@ -1,0 +1,198 @@
+# docker-compose.yml - Core services base configuration
+version: '3.8'
+
+services:
+  # Core application backend
+  titan:
+    build:
+      context: ./apps/titan
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-titan
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-dev_password}@postgres:5432/titan
+      - CLICKHOUSE_URL=http://clickhouse:8123
+      - REDIS_URL=redis://valkey:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks:
+      - backend-network
+      - frontend-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    profiles:
+      - minimal
+      - monitoring
+      - full
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+
+  # Frontend application
+  ganymede:
+    build:
+      context: ./apps/ganymede
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-ganymede
+    ports:
+      - "80:80"
+    environment:
+      - API_BASE_URL=http://titan:3000
+      - NODE_ENV=${NODE_ENV:-development}
+    depends_on:
+      - titan
+    networks:
+      - frontend-network
+    profiles:
+      - minimal
+      - monitoring
+      - full
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:17-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-dev_password}
+      - POSTGRES_DB=titan
+      - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - minimal
+      - monitoring
+      - full
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+
+  # Redis alternative (Valkey)
+  valkey:
+    image: valkey/valkey:7.2-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-valkey
+    ports:
+      - "6379:6379"
+    command: >
+      valkey-server
+      --requirepass ${REDIS_PASSWORD:-dev_password}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - valkey_data:/data
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    profiles:
+      - minimal
+      - monitoring
+      - full
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
+  # ClickHouse for analytics
+  clickhouse:
+    image: clickhouse/clickhouse-server:23.8-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      - CLICKHOUSE_DB=logs
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-dev_password}
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./database/clickhouse:/docker-entrypoint-initdb.d
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    profiles:
+      - monitoring
+      - full
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+
+  # Load balancer (production-ready)
+  nginx-lb:
+    image: nginx:1.25-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-nginx
+    ports:
+      - "8080:80"
+      - "8443:443"
+    volumes:
+      - ./config/nginx-${NODE_ENV:-dev}.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - titan
+      - ganymede
+    networks:
+      - frontend-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    profiles:
+      - minimal
+      - monitoring
+      - full
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: '0.1'
+
+networks:
+  frontend-network:
+    driver: bridge
+  backend-network:
+    driver: bridge
+  monitoring-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  valkey_data:
+  clickhouse_data:

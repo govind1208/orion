@@ -1,0 +1,42 @@
+# config/falco.yaml - Runtime security rules
+rules_file:
+  - /etc/falco/falco_rules.yaml
+  - /etc/falco/falco_rules.local.yaml
+
+json_output: true
+json_include_output_property: true
+json_include_tags_property: true
+
+outputs:
+  rate: 1
+  max_burst: 1000
+
+http_output:
+  enabled: true
+  url: "http://clickhouse:8123/"
+
+priority: DEBUG
+
+# Custom rules for container security
+rule: Unexpected system calls in container
+desc: Detect unexpected system calls that could indicate compromise
+condition: >
+  spawned_process and
+  container and
+  not proc.name in (node, npm, sh, bash) and
+  not proc.pname in (node, npm, sh, bash)
+output: >
+  Unexpected process in container 
+  (command=%proc.cmdline pid=%proc.pid container_id=%container.id image=%container.image)
+priority: WARNING
+
+rule: Sensitive file access in container
+desc: Detect access to sensitive files
+condition: >
+  open_read and
+  container and
+  fd.name in (/etc/passwd, /etc/shadow, /root/.ssh/id_rsa)
+output: >
+  Sensitive file opened for reading 
+  (file=%fd.name pid=%proc.pid container=%container.id)
+priority: CRITICAL

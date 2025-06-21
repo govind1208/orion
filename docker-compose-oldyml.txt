@@ -1,0 +1,99 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:17-alpine
+    container_name: titan-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: titan
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis (Optional - for caching)
+  valkey:
+    image: valkey/valkey:7-alpine
+    container_name: titan-valkey
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey_data:/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # NestJS Backend (Titan)
+  titan:
+    build:
+      context: ./titan
+      dockerfile: Dockerfile
+    container_name: titan-backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DATABASE=titan
+      - REDIS_HOST=valkey
+      - REDIS_PORT=6379
+      - FRONTEND_URL=http://localhost:4200
+    volumes:
+      - ./titan:/app
+      - /app/node_modules
+      - /app/.pnpm-store  # PNPM cache mount
+      - titan_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Angular Frontend (Ganymede)
+  ganymede:
+    build:
+      context: ./ganymede
+      dockerfile: Dockerfile
+    container_name: ganymede-frontend
+    ports:
+      - "4200:4200"
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - ./ganymede:/app
+      - /app/node_modules
+      - /app/.pnpm-store  # PNPM cache mount
+    depends_on:
+      - titan
+    networks:
+      - app-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  valkey_data:
+  titan_uploads:
+
+networks:
+  app-network:
+    driver: bridge
+

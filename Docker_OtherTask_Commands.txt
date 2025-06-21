@@ -1,0 +1,5 @@
+# Security scan
+docker compose -f docker-compose.security.yml --profile security up
+
+# Contract testing
+docker compose -f docker-compose.yml -f docker-compose.pact.yml --profile testing up

@@ -1,0 +1,8 @@
+# Core only
+docker compose --profile minimal up
+
+# With monitoring  
+docker compose -f docker-compose.yml -f docker-compose.resilience.yml --profile monitoring up
+
+# Full stack
+docker compose -f docker-compose.yml -f docker-compose.resilience.yml -f docker-compose.security.yml -f docker-compose.config.yml --profile full up

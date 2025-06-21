@@ -1,0 +1,74 @@
+# docker-compose.resilience.yml - Service mesh and resilience patterns
+version: '3.8'
+
+services:
+  # Envoy Proxy for service mesh (open-source alternative to Istio)
+  envoy-proxy:
+    image: envoyproxy/envoy:v1.28-latest
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-envoy
+    ports:
+      - "10000:10000"  # Admin interface
+      - "8000:8000"    # Service proxy
+    volumes:
+      - ./config/envoy.yaml:/etc/envoy/envoy.yaml
+    command: ["/usr/local/bin/envoy", "-c", "/etc/envoy/envoy.yaml"]
+    networks:
+      - frontend-network
+      - backend-network
+    depends_on:
+      - titan
+      - ganymede
+
+  # Jaeger for distributed tracing (complements SigNoz)
+  jaeger:
+    image: jaegertracing/all-in-one:1.50
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-jaeger
+    ports:
+      - "16686:16686"  # UI
+      - "14250:14250"  # gRPC
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - SPAN_STORAGE_TYPE=badger
+      - BADGER_EPHEMERAL=false
+      - BADGER_DIRECTORY_VALUE=/badger/data
+      - BADGER_DIRECTORY_KEY=/badger/key
+    volumes:
+      - jaeger_data:/badger
+    networks:
+      - monitoring-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
+  # Circuit breaker service (Hystrix alternative)
+  resilience4j-dashboard:
+    image: resilience4j/resilience4j-micrometer
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-circuit-breaker
+    ports:
+      - "8081:8080"
+    environment:
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=*
+    networks:
+      - monitoring-network
+
+  # Rate limiting service (Redis-based)
+  rate-limiter:
+    image: nginx:1.25-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-rate-limiter
+    volumes:
+      - ./config/nginx-rate-limit.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - valkey
+    networks:
+      - frontend-network
+      - backend-network
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: '0.1'
+
+volumes:
+  jaeger_data:

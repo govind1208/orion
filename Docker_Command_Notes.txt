@@ -1,0 +1,53 @@
+This is the note about the docker implemented project:
+We have 1 docker file in each ganymede and titan folder. Then we have docker-compose.yml  file in the current folder which holds both ganymede and titan folder..
+So, here is the commands to be executed for the project to work.
+
+- docker compose up
+
+## Essential Docker Compose Commands
+
+**Start services:**
+docker compose up -d          # Start in background
+docker compose up             # Start with logs visible
+
+docker compose up titan  #  Start specific service only
+
+**Stop services:**
+docker compose down           # Stop containers
+docker compose down -v        # Stop + remove volumes
+docker volume rm titan        # Remove specific volume
+
+**View status:**
+docker compose ps             # Show running containers
+docker compose logs           # View all logs
+docker compose logs postgres  # View specific service logs
+docker compose logs -f titan  # Follow specific service logs
+
+**Rebuild:**
+docker compose build          # Build custom images
+docker compose up --build -d  # Rebuild and start in detach mode
+docker compose up --build titan  # Rebuild specific service
+docker compose build --no-cache  # Force rebuild (ignore cache)
+
+**Management:**
+docker compose restart                  # Restart all services
+docker compose stop postgres            # Stop specific service  (keep same image)
+docker compose exec titan bash           # Access container shell (Execute commands in running container)
+docker compose exec titan npm run test    # Execute command without entering container
+
+**Logs & Debugging:**
+docker compose logs               # View logs for all services
+docker compose logs -f            # Follow logs in real-time
+docker compose logs titan         # Logs for specific service
+docker compose logs -f titan      # Follow specific service logs
+
+**Cleanup:**
+docker compose down --rmi all # Remove containers + images
+docker system prune -f        # Clean unused Docker resources
+
+**Most common for development:**
+docker compose up --build (after code changes)
+docker compose logs -f titan (debug backend)
+docker compose down (clean stop)
+
+These cover 90% of daily Docker Compose usage.

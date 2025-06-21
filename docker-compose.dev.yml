@@ -1,0 +1,38 @@
+# docker-compose.dev.yml - Development overrides
+version: '3.8'
+
+services:
+  titan:
+    build:
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./apps/titan/src:/app/src
+      - ./apps/titan/package.json:/app/package.json
+    environment:
+      - DEBUG=titan:*
+      - LOG_LEVEL=debug
+    ports:
+      - "3000:3000"
+      - "9229:9229"  # Node.js debugger
+
+  ganymede:
+    build:
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./apps/ganymede/src:/app/src
+      - ./apps/ganymede/package.json:/app/package.json
+    environment:
+      - VITE_API_URL=http://localhost:3000
+
+  postgres:
+    environment:
+      - POSTGRES_PASSWORD=dev_password
+    volumes:
+      - ./database/dev-data:/var/lib/postgresql/dev-data
+
+  valkey:
+    command: valkey-server --appendonly yes
+    
+  nginx-lb:
+    volumes:
+      - ./config/nginx-dev.conf:/etc/nginx/nginx.conf:ro

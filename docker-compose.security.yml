@@ -1,0 +1,80 @@
+# docker-compose.security.yml - Security and compliance enhancements
+version: '3.8'
+
+services:
+  # Vulnerability scanner
+  trivy-scanner:
+    image: aquasec/trivy:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-trivy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - trivy_cache:/root/.cache/trivy
+    command: ["sleep", "infinity"]
+    networks:
+      - monitoring-network
+    profiles:
+      - security
+
+  # OWASP ZAP for security testing
+  zap-scanner:
+    image: owasp/zap2docker-stable
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-zap
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./security/zap:/zap/wrk
+    command: ["zap.sh", "-daemon", "-host", "0.0.0.0", "-port", "8080"]
+    networks:
+      - frontend-network
+    profiles:
+      - security
+
+  # Falco for runtime security monitoring
+  falco:
+    image: falcosecurity/falco-no-driver:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-falco
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock:ro
+      - /dev:/host/dev:ro
+      - /proc:/host/proc:ro
+      - /boot:/host/boot:ro
+      - /lib/modules:/host/lib/modules:ro
+      - /usr:/host/usr:ro
+      - /etc:/host/etc:ro
+      - ./config/falco.yaml:/etc/falco/falco.yaml
+    networks:
+      - monitoring-network
+    profiles:
+      - security
+
+  # Secret scanner
+  gitleaks:
+    image: zricethezav/gitleaks:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-gitleaks
+    volumes:
+      - ./:/src:ro
+      - ./security/gitleaks:/reports
+    working_dir: /src
+    command: ["detect", "--source", ".", "--report-path", "/reports/gitleaks-report.json"]
+    profiles:
+      - security
+
+  # Compliance scanner
+  compliance-scanner:
+    build:
+      context: ./security/compliance
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME:-titan}-compliance
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./security/compliance/reports:/reports
+    environment:
+      - ENVIRONMENT=${NODE_ENV:-production}
+    networks:
+      - monitoring-network
+    profiles:
+      - security
+
+volumes:
+  trivy_cache:

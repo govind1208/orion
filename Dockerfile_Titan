@@ -1,0 +1,27 @@
+# Dockerfile for Titan (NestJS Development)
+FROM node:22-slim
+
+# Set working directory
+WORKDIR /app
+
+# Enable pnpm via corepack (built into Node.js images)
+RUN corepack enable
+
+# Copy package files
+COPY package.json pnpm-lock.yaml ./
+
+# Install dependencies (including dev dependencies for development)
+RUN pnpm install --frozen-lockfile
+
+# Copy source code
+COPY . .
+
+# Create uploads directory
+RUN mkdir -p uploads/temp public/uploads logs backups
+
+# Expose port 3000 for NestJS
+EXPOSE 3000
+
+# Start development server with watch mode
+CMD ["pnpm", "run", "start:dev"]
+

@@ -1,0 +1,3 @@
+his repository is only for using docker files. It will have docker-compose.yml and the copy of the DockerFile of titan and ganymede
+
+- docker_complete_fix.sh- uninstalls the already installed docker setup and installs fresh copy of docker.
