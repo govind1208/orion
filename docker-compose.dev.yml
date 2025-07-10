@@ -20,12 +20,12 @@ services:
       - DATABASE_NAME=titan
       - DATABASE_USERNAME=postgres
       - DATABASE_PASSWORD=postgres
-      - POSTGRES_HOST=host.docker.internal
-      - POSTGRES_PORT=5432
-      - POSTGRES_DATABASE=titan
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - NODE_ENV=docker
+      # - POSTGRES_HOST=host.docker.internal
+      # - POSTGRES_PORT=5432
+      # - POSTGRES_DATABASE=titan
+      # - POSTGRES_USER=postgres
+      # - POSTGRES_PASSWORD=postgres
+      # - NODE_ENV=docker
     extra_hosts:
       - "host.docker.internal:host-gateway"  # Better host resolution
       #- DATABASE_RETRY_ATTEMPTS=20  # More retries in dev
